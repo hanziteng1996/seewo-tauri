@@ -46,9 +46,8 @@ jobs:
       - name: Install Windows SDK and dependencies
         shell: powershell
         run: |
-          # Install WebView2 SDK if needed
-          choco install microsoft-webview2-runtime -y --no-progress 2>$null
-          if ($LASTEXITCODE -ne 0) { Write-Host "WebView2 install failed or already installed, continuing..." }
+          # WebView2 is pre-installed on Windows 11 ARM64, skip Chocolatey install (package not available for ARM64)
+          Write-Host "Using system WebView2 (pre-installed on Windows 11)"
           
           # Install llvm-tools for lld-link (better linking)
           rustup component add llvm-tools-preview --target=aarch64-pc-windows-msvc
@@ -59,7 +58,7 @@ jobs:
           cd src-tauri/icons
           python ../icons/create_ico.py
           Write-Host "Generated icon.ico"
-          ls -la icon.ico
+          Get-ChildItem icon.ico
 
       - name: Setup Node.js (for Tauri CLI)
         uses: actions/setup-node@v4
@@ -209,7 +208,7 @@ jobs:
           cd src-tauri/icons
           python ../icons/create_ico.py
           Write-Host "Generated icon.ico"
-          ls -la icon.ico
+          Get-ChildItem icon.ico
 
       - name: Build Tauri App (x64)
         shell: cmd
