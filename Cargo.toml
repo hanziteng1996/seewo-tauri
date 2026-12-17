@@ -1,0 +1,92 @@
+[package]
+name = "seewo-tauri"
+version = "1.0.0"
+description = "Seewo Whiteboard ARM64 Desktop Client (Tauri v2)"
+authors = ["hanziteng1996"]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/hanziteng1996/Seewo-ARM64-Build"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [
+    "macros",
+    "dialog-all",
+    "fs-all",
+    "shell-all",
+    "clipboard-all",
+    "global-shortcut",
+    "notification",
+    "updater",
+    "webview-window",
+    "webview",
+    "http",
+    "process",
+    "path",
+    "tray-icon"
+] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-http = "2"
+tauri-plugin-process = "2"
+tauri-plugin-path = "2"
+tauri-plugin-tray-icon = "2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+base64 = "0.22"
+url = "2.5"
+tauri-plugin-webview2 = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dependencies]
+tauri = { version = "2", features = [
+    "macros",
+    "dialog-all",
+    "fs-all",
+    "shell-all",
+    "clipboard-all",
+    "global-shortcut",
+    "notification",
+    "updater",
+    "webview-window",
+    "webview",
+    "http",
+    "process",
+    "path",
+    "tray-icon"
+] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-http = "2"
+tauri-plugin-process = "2"
+tauri-plugin-path = "2"
+tauri-plugin-tray-icon = "2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", features = ["json", "stream"] }
+base64 = "0.22"
+url = "2.5"
+tauri-plugin-webview2 = "2"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
