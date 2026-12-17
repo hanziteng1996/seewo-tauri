@@ -65,7 +65,7 @@ jobs:
         with:
           node-version: '22'
           architecture: 'arm64'
-          cache: 'npm'
+
 
       - name: Install Tauri CLI
         shell: cmd
@@ -195,7 +195,7 @@ jobs:
         with:
           node-version: '22'
           architecture: 'x64'
-          cache: 'npm'
+
 
       - name: Install Tauri CLI
         shell: cmd
