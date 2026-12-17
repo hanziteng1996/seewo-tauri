@@ -47,7 +47,8 @@ jobs:
         shell: powershell
         run: |
           # Install WebView2 SDK if needed
-          choco install microsoft-webview2-runtime -y --no-progress 2>$null || true
+          choco install microsoft-webview2-runtime -y --no-progress 2>$null
+          if ($LASTEXITCODE -ne 0) { Write-Host "WebView2 install failed or already installed, continuing..." }
           
           # Install llvm-tools for lld-link (better linking)
           rustup component add llvm-tools-preview --target=aarch64-pc-windows-msvc
