@@ -1,0 +1,225 @@
+name: Build Seewo Whiteboard ARM64 (Tauri)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build-arm64:
+    name: Build Windows ARM64
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: aarch64-pc-windows-msvc
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install Windows SDK and dependencies
+        shell: powershell
+        run: |
+          # Install WebView2 SDK if needed
+          choco install microsoft-webview2-runtime -y --no-progress 2>$null || true
+          
+          # Install llvm-tools for lld-link (better linking)
+          rustup component add llvm-tools-preview --target=aarch64-pc-windows-msvc
+
+      - name: Generate icon.ico from PNGs
+        shell: powershell
+        run: |
+          cd src-tauri/icons
+          python ../icons/create_ico.py
+          Write-Host "Generated icon.ico"
+          ls -la icon.ico
+
+      - name: Setup Node.js (for Tauri CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: 'arm64'
+          cache: 'npm'
+
+      - name: Install Tauri CLI
+        shell: cmd
+        run: |
+          npm install -g @tauri-apps/cli@latest
+
+      - name: Build Tauri App (ARM64)
+        shell: cmd
+        run: |
+          cd src-tauri
+          cargo tauri build --target aarch64-pc-windows-msvc --release
+          echo ===== BUILD_EXIT=%ERRORLEVEL% =====
+
+      - name: Find and prepare output
+        shell: powershell
+        run: |
+          $buildDir = "src-tauri\target\aarch64-pc-windows-msvc\release\bundle\msi"
+          if (-not (Test-Path $buildDir)) {
+            $buildDir = "src-tauri\target\aarch64-pc-windows-msvc\release\bundle\nsis"
+          }
+          if (-not (Test-Path $buildDir)) {
+            $buildDir = Get-ChildItem "src-tauri\target\aarch64-pc-windows-msvc\release\bundle" -Directory | Select-Object -First 1
+            if ($buildDir) { $buildDir = $buildDir.FullName }
+          }
+          
+          if (-not $buildDir -or -not (Test-Path $buildDir)) {
+            Write-Error "Build output directory not found!"
+            Get-ChildItem "src-tauri\target\aarch64-pc-windows-msvc\release\bundle" -Recurse -Directory | ForEach-Object { Write-Host "Found: $($_.FullName)" }
+            exit 1
+          }
+          
+          Write-Host "Build output: $buildDir"
+          echo "BUILD_DIR=$buildDir" >> $env:GITHUB_ENV
+
+      - name: Compute version tag
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            RAW="${GITHUB_REF#refs/tags/}"
+            VERSION="${RAW#v}"
+          else
+            VERSION="$(date +%Y%m%d)-dev${GITHUB_RUN_NUMBER}"
+          fi
+          SAFE_VERSION="$(echo "$VERSION" | tr '.' '-' | tr -cd 'A-Za-z0-9-')"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "SAFE_VERSION=$SAFE_VERSION" >> "$GITHUB_ENV"
+          echo "==> VERSION=$VERSION  SAFE_VERSION=$SAFE_VERSION"
+
+      - name: Create release archive
+        shell: powershell
+        run: |
+          $buildDir = $env:BUILD_DIR
+          $version = $env:VERSION
+          $safeVersion = $env:SAFE_VERSION
+          
+          $exeName = "Seewo Whiteboard.exe"
+          $exePath = Join-Path $buildDir $exeName
+          
+          if (-not (Test-Path $exePath)) {
+            $exes = Get-ChildItem $buildDir -Filter "*.exe" -Recurse | Where-Object { $_.Name -notlike "*unins*" }
+            if ($exes) { $exePath = $exes[0].FullName; $exeName = $exes[0].Name }
+          }
+          
+          $zipName = "Seewo-Whiteboard-ARM64-$version-Windows.zip"
+          $stagingDir = "staging-$safeVersion"
+          
+          if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $stagingDir | Out-Null
+          
+          # Copy the entire bundle directory
+          Copy-Item -Path (Join-Path $buildDir "*") -Destination $stagingDir -Recurse -Force
+          
+          Compress-Archive -Path "$stagingDir\*" -DestinationPath ".\$zipName" -Force
+          
+          Write-Host "Created: $zipName"
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_ENV
+          echo "STAGING_DIR=$stagingDir" >> $env:GITHUB_ENV
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Seewo-Whiteboard-ARM64-${{ env.SAFE_VERSION }}
+          path: ${{ env.ZIP_NAME }}
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP_NAME }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Also build x64 for compatibility testing
+  build-x64:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: x86_64-pc-windows-msvc
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-x64-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-x64-
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: 'x64'
+          cache: 'npm'
+
+      - name: Install Tauri CLI
+        shell: cmd
+        run: |
+          npm install -g @tauri-apps/cli@latest
+
+      - name: Generate icon.ico from PNGs
+        shell: powershell
+        run: |
+          cd src-tauri/icons
+          python ../icons/create_ico.py
+          Write-Host "Generated icon.ico"
+          ls -la icon.ico
+
+      - name: Build Tauri App (x64)
+        shell: cmd
+        run: |
+          cd src-tauri
+          cargo tauri build --target x86_64-pc-windows-msvc --release
+          echo ===== BUILD_EXIT=%ERRORLEVEL% =====
+
+      - name: Upload x64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Seewo-Whiteboard-x64-${{ github.sha }}
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/**/*.exe
+          retention-days: 7

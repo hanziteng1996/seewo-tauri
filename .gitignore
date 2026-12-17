@@ -1,0 +1,43 @@
+# Rust
+/target
+Cargo.lock
+
+# Tauri
+/src-tauri/target
+/src-tauri/*.dSYM
+/src-tauri/.cargo-checksum.json
+
+# Node
+node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+*.msi
+*.exe
+*.zip
+*.dmg
+*.appimage
+*.deb
+*.rpm
+*.snap
+*.flatpak
+
+# Tauri bundle output
+/src-tauri/target/*/bundle
+
+# Environment
+.env
+.env.local
+.env.*.local
