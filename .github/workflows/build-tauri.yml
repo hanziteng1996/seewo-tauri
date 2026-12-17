@@ -70,7 +70,7 @@ jobs:
       - name: Install Tauri CLI
         shell: cmd
         run: |
-          npm install -g @tauri-apps/cli@latest
+          cargo install tauri-cli --locked
 
       - name: Build Tauri App (ARM64)
         shell: cmd
@@ -200,7 +200,7 @@ jobs:
       - name: Install Tauri CLI
         shell: cmd
         run: |
-          npm install -g @tauri-apps/cli@latest
+          cargo install tauri-cli --locked
 
       - name: Generate icon.ico from PNGs
         shell: powershell
