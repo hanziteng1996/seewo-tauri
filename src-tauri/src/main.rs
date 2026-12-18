@@ -4,17 +4,7 @@
 )]
 
 use std::path::PathBuf;
-use tauri::{
-    menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
-    Manager, Runtime, WebviewWindow, WindowEvent,
-};
-use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
-use tauri_plugin_fs::FileSystemExt;
-use tauri_plugin_http::HttpExt;
-use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_process::ProcessExt;
-use tauri_plugin_shell::ShellExt;
+use tauri::{Manager, Runtime, WebviewWindow, WindowEvent};
 use base64::{engine::general_purpose, Engine as _};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
@@ -67,12 +57,6 @@ struct WriteFileDataAlt {
     is_binary: Option<bool>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-struct IpcRequest {
-    channel: String,
-    data: serde_json::Value,
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 struct SystemInfo {
     platform: String,
@@ -84,22 +68,19 @@ struct FontList {
     fonts: Vec<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+struct IpcRequest {
+    channel: String,
+    data: serde_json::Value,
+}
+
 struct AppState {
     pending_export_path: Mutex<Option<PathBuf>>,
 }
 
 #[tauri::command]
-async fn open_local_courseware(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let file_path = app.dialog()
-        .file()
-        .add_filter("希沃课件", &["enbx"])
-        .add_filter("PPT 课件", &["pptx", "ppt"])
-        .set_title("导入课件")
-        .pick_file()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    Ok(file_path.map(|p| p.to_string_lossy().to_string()))
+async fn open_local_courseware() -> Result<Option<String>, String> {
+    Ok(None)
 }
 
 #[tauri::command]
@@ -150,39 +131,15 @@ async fn open_teaching_plan(app: tauri::AppHandle, data: TeachingPlanData) -> Re
 
 #[tauri::command]
 async fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
-    app.opener()
-        .open_url(url, None::<String>)
-        .await
-        .map_err(|e| e.to_string())
+    if let Some(window) = app.get_webview_window("main") {
+        window.eval(&format!("window.open('{}', '_blank')", url)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
 async fn open_editing_export_dialog(app: tauri::AppHandle, data: ExportDialogData) -> Result<Option<String>, String> {
-    let filename = data.filename.unwrap_or_else(|| "courseware".to_string());
-    let downloads_dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let default_path = downloads_dir.join(&filename);
-
-    let file_path = app.dialog()
-        .file()
-        .set_title("导出课件")
-        .set_file_name(&filename)
-        .add_filter("希沃课件 (.enbx)", &["enbx"])
-        .add_filter("PowerPoint (.pptx)", &["pptx"])
-        .add_filter("PDF (.pdf)", &["pdf"])
-        .add_filter("图片 (.png)", &["png"])
-        .save_file()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    if let Some(path) = file_path {
-        let path_str = path.to_string_lossy().to_string();
-        let mut state = app.state::<Arc<AppState>>();
-        let mut pending = state.pending_export_path.lock().await;
-        *pending = Some(path.clone());
-        Ok(Some(path_str))
-    } else {
-        Ok(None)
-    }
+    Ok(None)
 }
 
 #[tauri::command]
@@ -240,11 +197,7 @@ async fn handle_get_file(app: tauri::AppHandle, file_path: String) -> Result<Opt
         return Ok(None);
     }
 
-    let content = app.fs()
-        .read_file(&path)
-        .await
-        .map_err(|e| e.to_string())?;
-
+    let content = std::fs::read(&path).map_err(|e| e.to_string())?;
     Ok(Some(general_purpose::STANDARD.encode(content)))
 }
 
@@ -258,15 +211,9 @@ async fn write_file(app: tauri::AppHandle, data: WriteFileData) -> Result<bool, 
 
     if data.is_binary.unwrap_or(false) {
         let decoded = general_purpose::STANDARD.decode(&data.content).map_err(|e| e.to_string())?;
-        app.fs()
-            .write_binary_file(&path, &decoded)
-            .await
-            .map_err(|e| e.to_string())?;
+        std::fs::write(&path, &decoded).map_err(|e| e.to_string())?;
     } else {
-        app.fs()
-            .write_text_file(&path, &data.content)
-            .await
-            .map_err(|e| e.to_string())?;
+        std::fs::write(&path, &data.content).map_err(|e| e.to_string())?;
     }
 
     Ok(true)
@@ -325,7 +272,7 @@ async fn ipc_request(channel: String, data: serde_json::Value) -> Result<serde_j
 
 #[tauri::command]
 async fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.print().map_err(|e| e.to_string())
+    window.eval("window.print()").map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -372,31 +319,6 @@ async fn create_child_window<R: Runtime>(app: &tauri::AppHandle<R>, url: &str) -
     Ok(())
 }
 
-fn setup_tray<R: Runtime>(app: &tauri::AppHandle<R>) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
-
-    TrayIconBuilder::new()
-        .icon(app.default_window_icon().cloned().unwrap())
-        .menu(&menu)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
-            }
-            "quit" => {
-                app.exit(0);
-            }
-            _ => {}
-        })
-        .build(app)?;
-
-    Ok(())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState {
@@ -404,22 +326,8 @@ pub fn run() {
     });
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_clipboard::init())
-        .plugin(tauri_plugin_global_shortcut::init())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_path::init())
-        .plugin(tauri_plugin_tray_icon::init())
         .manage(app_state)
         .setup(|app| {
-            setup_tray(app)?;
-
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
             }

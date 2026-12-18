@@ -7,8 +7,6 @@ edition = "2021"
 license = "MIT"
 repository = "https://github.com/hanziteng1996/Seewo-ARM64-Build"
 
-[build-dependencies]
-tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = "2"
