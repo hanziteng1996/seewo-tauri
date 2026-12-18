@@ -4,7 +4,8 @@
 )]
 
 use std::path::PathBuf;
-use tauri::{Manager, Runtime, WebviewWindow, WindowEvent};
+use tauri::{Manager, Runtime, WebviewUrl, WebviewWindow, WindowEvent};
+use url::Url;
 use base64::{engine::general_purpose, Engine as _};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
@@ -241,7 +242,7 @@ async fn get_media_sources() -> Result<Vec<String>, String> {
 #[tauri::command]
 async fn sso_logout(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.navigate(TARGET_URL).map_err(|e| e.to_string())?;
+        window.navigate(WebviewUrl::External(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -278,7 +279,7 @@ async fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
 #[tauri::command]
 async fn re_login(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.navigate(TARGET_URL).map_err(|e| e.to_string())?;
+        window.navigate(WebviewUrl::External(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -307,7 +308,7 @@ async fn create_child_window<R: Runtime>(app: &tauri::AppHandle<R>, url: &str) -
     let window = tauri::WebviewWindowBuilder::new(
         app,
         format!("child-{}", Uuid::new_v4()),
-        tauri::WebviewUrl::External(url.parse().map_err(|e| e.to_string())?)
+        WebviewUrl::External(url.parse::<Url>().map_err(|e| e.to_string())?)
     )
     .title("希沃白板")
     .inner_size(1280.0, 800.0)
