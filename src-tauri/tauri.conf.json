@@ -104,9 +104,7 @@
     "process": {
       "all": true
     },
-    "path": {
-      "all": true
-    },
+
     "trayIcon": {
       "all": true
     }
