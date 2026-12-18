@@ -53,7 +53,7 @@ fn generate_ico(icons_dir: &PathBuf, ico_path: &PathBuf) -> Result<(), Box<dyn s
         let h_byte = if *h >= 256 { 0 } else { *h as u8 };
         
         entries.push((
-            w_byte, h_byte, 0, 0, 1, 0, 32u16, data.len() as u32, offset
+            w_byte, h_byte, 0u8, 0u8, 1u16, 0u16, 32u16, data.len() as u32, offset
         ));
         offset += data.len() as u32;
     }
