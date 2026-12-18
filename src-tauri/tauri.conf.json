@@ -24,8 +24,7 @@
         "decorations": true,
         "transparent": false,
         "label": "main",
-        "url": "https://enweb3.seewo.com/",
-        "webviewVersion": "130.0.0.0"
+        "url": "https://enweb3.seewo.com/"
       }
     ],
     "security": {
