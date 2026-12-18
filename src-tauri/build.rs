@@ -43,7 +43,7 @@ fn generate_ico(icons_dir: &PathBuf, ico_path: &PathBuf) -> Result<(), Box<dyn s
     let mut file = BufWriter::new(File::create(ico_path)?);
     
     // ICO header
-    file.write_all(&[0, 0, 1, 0, images.len() as u16, 0])?;
+    file.write_all(&[0, 0, 1, 0, images.len() as u8, 0])?;
     
     let mut offset = 6 + 16 * images.len() as u32;
     let mut entries = Vec::new();
