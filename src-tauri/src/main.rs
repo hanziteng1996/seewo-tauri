@@ -242,7 +242,7 @@ async fn get_media_sources() -> Result<Vec<String>, String> {
 #[tauri::command]
 async fn sso_logout(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.navigate(WebviewUrl::External(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
+        window.navigate(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -279,7 +279,7 @@ async fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
 #[tauri::command]
 async fn re_login(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        window.navigate(WebviewUrl::External(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?)).map_err(|e| e.to_string())?;
+        window.navigate(TARGET_URL.parse::<Url>().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
