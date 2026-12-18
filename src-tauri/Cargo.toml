@@ -27,25 +27,12 @@ tauri = { version = "2", features = [
     "path",
     "tray-icon"
 ] }
-tauri-plugin-dialog = "2"
-tauri-plugin-fs = "2"
-tauri-plugin-shell = "2"
-tauri-plugin-opener = "2"
-tauri-plugin-clipboard = "2"
-tauri-plugin-global-shortcut = "2"
-tauri-plugin-notification = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-http = "2"
-tauri-plugin-process = "2"
-
-tauri-plugin-tray-icon = "2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.12", features = ["json", "stream"] }
 base64 = "0.22"
 url = "2.5"
-tauri-plugin-webview2 = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 
 [profile.release]

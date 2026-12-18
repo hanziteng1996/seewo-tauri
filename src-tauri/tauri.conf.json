@@ -54,59 +54,6 @@
     "publisher": "Seewo",
     "copyright": "Copyright © 2024 Seewo"
   },
-  "plugins": {
-    "dialog": {
-      "open": true,
-      "save": true
-    },
-    "fs": {
-      "all": true,
-      "scope": [
-        "$DOWNLOAD/*",
-        "$DOCUMENT/*",
-        "$DESKTOP/*"
-      ]
-    },
-    "shell": {
-      "all": true,
-      "scope": [
-        "https://enweb3.seewo.com/**",
-        "https://*.seewo.com/**"
-      ]
-    },
-    "opener": {
-      "all": true
-    },
-    "clipboard": {
-      "all": true
-    },
-    "globalShortcut": {
-      "all": true
-    },
-    "notification": {
-      "all": true
-    },
-    "updater": {
-      "endpoints": [
-        "https://github.com/hanziteng1996/Seewo-ARM64-Build/releases/latest/download/latest.json"
-      ],
-      "dialog": true,
-      "pubkey": ""
-    },
-    "http": {
-      "all": true,
-      "scope": [
-        "https://enweb3.seewo.com/**",
-        "https://*.seewo.com/**",
-        "https://github.com/**"
-      ]
-    },
-    "process": {
-      "all": true
-    },
 
-    "trayIcon": {
-      "all": true
-    }
   }
 }
