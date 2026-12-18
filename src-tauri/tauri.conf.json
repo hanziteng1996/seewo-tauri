@@ -33,7 +33,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["portable"],
+    "targets": ["msi"],
     "icon": [
       "icons/icon16.png",
       "icons/icon32.png",
