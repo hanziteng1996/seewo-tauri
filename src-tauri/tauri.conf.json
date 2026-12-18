@@ -33,7 +33,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["portable"],
     "icon": [
       "icons/icon16.png",
       "icons/icon32.png",
