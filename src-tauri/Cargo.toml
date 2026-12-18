@@ -16,7 +16,7 @@ tauri = { version = "2", features = [
     "dialog-all",
     "fs-all",
     "shell-all",
-    "clipboard-all",
+
     "global-shortcut",
     "notification",
     "updater",
