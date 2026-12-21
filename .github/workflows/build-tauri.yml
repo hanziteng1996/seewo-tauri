@@ -1,4 +1,4 @@
-name: Build Seewo Whiteboard ARM64 (Tauri) - Portable
+name: Build Seewo Whiteboard ARM64 (Tauri) - Portable EXE
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ env:
 
 jobs:
   build-arm64:
-    name: Build Windows ARM64 Portable
+    name: Build Windows ARM64 Portable EXE
     runs-on: windows-11-arm
     timeout-minutes: 60
 
@@ -60,27 +60,25 @@ jobs:
           Write-Host "Generated icon.ico"
           Get-ChildItem icon.ico
 
-      - name: Setup Node.js (for Tauri CLI)
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          architecture: 'arm64'
-
-      - name: Install Tauri CLI
-        shell: cmd
-        run: |
-          cargo install tauri-cli --locked
-
-      - name: Build Tauri App (ARM64)
+      - name: Build Tauri App (ARM64) - cargo build only, no MSI/NSIS wrapper
         shell: cmd
         run: |
           cd src-tauri
-          cargo tauri build --target aarch64-pc-windows-msvc
+          cargo build --target aarch64-pc-windows-msvc --release
 
-      - name: List bundle output directories
+      - name: List release output
         shell: powershell
         run: |
-          Get-ChildItem "src-tauri\target\aarch64-pc-windows-msvc\release\bundle" -Recurse -Directory | ForEach-Object { Write-Host "Found: $($_.FullName)" }
+          Write-Host "=== Release directory ==="
+          Get-ChildItem "src-tauri\target\aarch64-pc-windows-msvc\release\" | ForEach-Object { Write-Host $_.Name }
+          Write-Host "=== Checking exe ==="
+          $exe = "src-tauri\target\aarch64-pc-windows-msvc\release\seewo-tauri.exe"
+          if (Test-Path $exe) {
+            Write-Host "Found: $exe"
+            Get-Item $exe | Select-Object Name, Length
+          } else {
+            Write-Error "seewo-tauri.exe not found!"
+          }
 
       - name: Compute version tag
         shell: bash
@@ -94,27 +92,19 @@ jobs:
           SAFE_VERSION="$(echo "$VERSION" | tr '.' '-' | tr -cd 'A-Za-z0-9-')"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "SAFE_VERSION=$SAFE_VERSION" >> "$GITHUB_ENV"
-          echo "==> VERSION=$VERSION  SAFE_VERSION=$SAFE_VERSION"
 
       - name: Create portable release archive
         shell: powershell
         run: |
-          $bundleDir = "src-tauri\target\aarch64-pc-windows-msvc\release\bundle"
+          $releaseDir = "src-tauri\target\aarch64-pc-windows-msvc\release"
           $version = $env:VERSION
           $safeVersion = $env:SAFE_VERSION
           
-          # Find the portable directory (or any directory with exe)
-          $portableDir = Get-ChildItem $bundleDir -Directory | Where-Object { 
-            Get-ChildItem $_.FullName -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "*unins*" }
-          } | Select-Object -First 1
-          
-          if (-not $portableDir) {
-            Write-Error "No directory with exe found!"
-            Get-ChildItem $bundleDir -Recurse -Directory | ForEach-Object { Write-Host "Found: $($_.FullName)" }
+          $exePath = Join-Path $releaseDir "seewo-tauri.exe"
+          if (-not (Test-Path $exePath)) {
+            Write-Error "seewo-tauri.exe not found!"
             exit 1
           }
-          
-          Write-Host "Portable directory: $($portableDir.FullName)"
           
           $zipName = "Seewo-Whiteboard-ARM64-Portable-$version-Windows.zip"
           $stagingDir = "staging-$safeVersion"
@@ -122,8 +112,8 @@ jobs:
           if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
           New-Item -ItemType Directory -Path $stagingDir | Out-Null
           
-          # Copy all files from portable directory
-          Copy-Item -Path (Join-Path $portableDir.FullName "*") -Destination $stagingDir -Recurse -Force
+          # Copy exe and any DLLs
+          Copy-Item -Path "$releaseDir\*" -Destination $stagingDir -Recurse -Force
           
           Compress-Archive -Path "$stagingDir\*" -DestinationPath ".\$zipName" -Force
           
