@@ -71,14 +71,6 @@ jobs:
         run: |
           Write-Host "=== Release directory ==="
           Get-ChildItem "src-tauri\target\aarch64-pc-windows-msvc\release\" | ForEach-Object { Write-Host $_.Name }
-          Write-Host "=== Checking exe ==="
-          $exe = "src-tauri\target\aarch64-pc-windows-msvc\release\seewo-tauri.exe"
-          if (Test-Path $exe) {
-            Write-Host "Found: $exe"
-            Get-Item $exe | Select-Object Name, Length
-          } else {
-            Write-Error "seewo-tauri.exe not found!"
-          }
 
       - name: Compute version tag
         shell: bash
@@ -93,7 +85,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "SAFE_VERSION=$SAFE_VERSION" >> "$GITHUB_ENV"
 
-      - name: Create portable release archive
+      - name: Create portable release archive (exe only)
         shell: powershell
         run: |
           $releaseDir = "src-tauri\target\aarch64-pc-windows-msvc\release"
@@ -103,7 +95,19 @@ jobs:
           $exePath = Join-Path $releaseDir "seewo-tauri.exe"
           if (-not (Test-Path $exePath)) {
             Write-Error "seewo-tauri.exe not found!"
+            Get-ChildItem $releaseDir | ForEach-Object { Write-Host $_.Name }
             exit 1
+          }
+          
+          # Check exe architecture
+          $bytes = [System.IO.File]::ReadAllBytes($exePath)
+          if ($bytes[0] -eq 0x4D -and $bytes[1] -eq 0x5A) {
+            $e_lfanew = [BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = [BitConverter]::ToUInt16($bytes, $e_lfanew + 4)
+            Write-Host "EXE Machine: 0x$($machine.ToString('X4'))"
+            if ($machine -eq 0xAA64) { Write-Host "=> IS ARM64!" }
+            elseif ($machine -eq 0x8664) { Write-Host "=> IS x64!" }
+            elseif ($machine -eq 0x014c) { Write-Host "=> IS x86!" }
           }
           
           $zipName = "Seewo-Whiteboard-ARM64-Portable-$version-Windows.zip"
@@ -112,8 +116,8 @@ jobs:
           if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
           New-Item -ItemType Directory -Path $stagingDir | Out-Null
           
-          # Copy exe and any DLLs
-          Copy-Item -Path "$releaseDir\*" -Destination $stagingDir -Recurse -Force
+          # Copy ONLY the exe file
+          Copy-Item -Path $exePath -Destination $stagingDir -Force
           
           Compress-Archive -Path "$stagingDir\*" -DestinationPath ".\$zipName" -Force
           
