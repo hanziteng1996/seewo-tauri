@@ -24,12 +24,11 @@
         "decorations": true,
         "transparent": false,
         "label": "main",
-        "url": "https://enweb3.seewo.com/",
-        "webviewVersion": "130.0.0.0"
+        "url": "https://enweb3.seewo.com/"
       }
     ],
     "security": {
-      "csp": "default-src 'self' https://enweb3.seewo.com https://*.seewo.com 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self' https://enweb3.seewo.com https://*.seewo.com wss: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://enweb3.seewo.com https://*.seewo.com; style-src 'self' 'unsafe-inline' https://enweb3.seewo.com https://*.seewo.com; img-src 'self' data: blob: https://enweb3.seewo.com https://*.seewo.com; font-src 'self' data: https://enweb3.seewo.com https://*.seewo.com; frame-src 'self' https://enweb3.seewo.com https://*.seewo.com;"
+      "csp": "default-src 'self' https://enweb3.seewo.com https://*.seewo.com data:; connect-src 'self' https://enweb3.seewo.com https://*.seewo.com; script-src 'self' https://enweb3.seewo.com https://*.seewo.com; style-src 'self' https://enweb3.seewo.com https://*.seewo.com; img-src 'self' data: https://enweb3.seewo.com https://*.seewo.com; font-src 'self' data: https://enweb3.seewo.com https://*.seewo.com; frame-src 'self' https://enweb3.seewo.com https://*.seewo.com;"
     }
   },
   "bundle": {
@@ -61,49 +60,61 @@
       "save": true
     },
     "fs": {
-      "all": true,
+      "all": false,
+      "read": true,
+      "write": true,
       "scope": [
-        "$DOWNLOAD/*",
-        "$DOCUMENT/*",
-        "$DESKTOP/*"
+        "$DOWNLOAD/**",
+        "$DOCUMENT/**",
+        "$DESKTOP/**"
       ]
     },
     "shell": {
-      "all": true,
-      "scope": [
-        "https://enweb3.seewo.com/**",
-        "https://*.seewo.com/**"
-      ]
+      "all": false,
+      "open": true
     },
     "opener": {
-      "all": true
+      "all": false,
+      "open": true,
+      "url": {
+        "scope": [
+          { "protocol": "https", "host": "enweb3.seewo.com" },
+          { "protocol": "https", "host": "*.seewo.com" }
+        ]
+      }
     },
     "clipboard": {
-      "all": true
+      "all": false,
+      "read": true,
+      "write": true
     },
     "globalShortcut": {
-      "all": true
+      "all": false
     },
     "notification": {
-      "all": true
+      "all": false
     },
     "updater": {
       "endpoints": [
         "https://github.com/hanziteng1996/Seewo-ARM64-Build/releases/latest/download/latest.json"
       ],
       "dialog": true,
-      "pubkey": ""
+      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY"
     },
     "http": {
-      "all": true,
+      "all": false,
+      "request": true,
+      "fetch": true,
       "scope": [
-        "https://enweb3.seewo.com/**",
-        "https://*.seewo.com/**",
-        "https://github.com/**"
+        { "protocol": "https", "host": "enweb3.seewo.com" },
+        { "protocol": "https", "host": "*.seewo.com" },
+        { "protocol": "https", "host": "github.com" }
       ]
     },
     "process": {
-      "all": true
+      "all": false,
+      "exit": true,
+      "relaunch": true
     },
     "path": {
       "all": true
