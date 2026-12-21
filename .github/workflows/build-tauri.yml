@@ -58,8 +58,12 @@ jobs:
         run: |
           cd src-tauri/icons
           python ../icons/create_ico.py
-          Write-Host "Generated icon.ico"
-          ls -la icon.ico
+          if (Test-Path icon.ico) {
+            Write-Host "icon.ico generated: $((Get-Item icon.ico).Length) bytes"
+          } else {
+            Write-Error "icon.ico NOT generated, build will fail"
+            exit 1
+          }
 
       - name: Setup Node.js (for Tauri CLI)
         uses: actions/setup-node@v4
@@ -208,8 +212,12 @@ jobs:
         run: |
           cd src-tauri/icons
           python ../icons/create_ico.py
-          Write-Host "Generated icon.ico"
-          ls -la icon.ico
+          if (Test-Path icon.ico) {
+            Write-Host "icon.ico generated: $((Get-Item icon.ico).Length) bytes"
+          } else {
+            Write-Error "icon.ico NOT generated, build will fail"
+            exit 1
+          }
 
       - name: Build Tauri App (x64)
         shell: cmd
