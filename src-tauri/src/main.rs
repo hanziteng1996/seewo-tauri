@@ -4,24 +4,55 @@
 )]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
     Manager, Runtime, WebviewWindow, WindowEvent,
 };
-use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::FileSystemExt;
-use tauri_plugin_http::HttpExt;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_process::ProcessExt;
-use tauri_plugin_shell::ShellExt;
 use base64::{engine::general_purpose, Engine as _};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
-use std::sync::Arc;
 use uuid::Uuid;
+use url::Url;
 
 const TARGET_URL: &str = "https://enweb3.seewo.com/";
+
+/// 路径白名单校验：仅允许在 $DOWNLOAD / $DOCUMENT / $DESKTOP 下读写。
+/// 用 canonicalize + 前缀匹配，防止 `../` 穿越。
+fn is_path_allowed(app: &tauri::AppHandle, raw: &str) -> bool {
+    if raw.is_empty() {
+        return false;
+    }
+    let p = PathBuf::from(raw);
+    let Ok(canonical) = p.canonicalize() else {
+        return false;
+    };
+    let roots: Vec<std::path::PathBuf> = vec![
+        app.path().download_dir().ok(),
+        app.path().document_dir().ok(),
+        app.path().desktop_dir().ok(),
+    ]
+    .into_iter()
+    .filter_map(|r| r)
+    .filter_map(|r| r.canonicalize().ok())
+    .collect();
+    roots.iter().any(|root| canonical.starts_with(root))
+}
+
+/// 仅允许 seewo.com 子域 + github.com（updater 检查）通过 open_external。
+/// 其它 URL 直接拒绝，避免 shell 劫持。
+fn is_allowed_external_url(raw: &str) -> bool {
+    Url::parse(raw)
+        .map(|u| {
+            let host = u.host_str().unwrap_or("");
+            u.scheme() == "https" && (host.ends_with("seewo.com") || host == "github.com")
+        })
+        .unwrap_or(false)
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct OpenCoursewareData {
@@ -65,23 +96,6 @@ struct WriteFileDataAlt {
     path: String,
     content: serde_json::Value,
     is_binary: Option<bool>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-struct IpcRequest {
-    channel: String,
-    data: serde_json::Value,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct SystemInfo {
-    platform: String,
-    arch: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct FontList {
-    fonts: Vec<String>,
 }
 
 struct AppState {
@@ -150,6 +164,10 @@ async fn open_teaching_plan(app: tauri::AppHandle, data: TeachingPlanData) -> Re
 
 #[tauri::command]
 async fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    // 白名单：仅允许 https + seewo.com / github.com 子域
+    if !is_allowed_external_url(&url) {
+        return Err(format!("外部链接不在白名单内，已拒绝: {}", url));
+    }
     app.opener()
         .open_url(url, None::<String>)
         .await
@@ -159,8 +177,6 @@ async fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String>
 #[tauri::command]
 async fn open_editing_export_dialog(app: tauri::AppHandle, data: ExportDialogData) -> Result<Option<String>, String> {
     let filename = data.filename.unwrap_or_else(|| "courseware".to_string());
-    let downloads_dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let default_path = downloads_dir.join(&filename);
 
     let file_path = app.dialog()
         .file()
@@ -234,6 +250,10 @@ async fn handle_get_file(app: tauri::AppHandle, file_path: String) -> Result<Opt
     if file_path.is_empty() {
         return Ok(None);
     }
+    // 白名单校验：只允许 $DOWNLOAD / $DOCUMENT / $DESKTOP 下的文件
+    if !is_path_allowed(&app, &file_path) {
+        return Err("路径不在白名单内，已拒绝读取".to_string());
+    }
 
     let path = PathBuf::from(&file_path);
     if !path.exists() {
@@ -252,6 +272,10 @@ async fn handle_get_file(app: tauri::AppHandle, file_path: String) -> Result<Opt
 async fn write_file(app: tauri::AppHandle, data: WriteFileData) -> Result<bool, String> {
     if data.path.is_empty() {
         return Ok(false);
+    }
+    // 白名单校验：只允许 $DOWNLOAD / $DOCUMENT / $DESKTOP 下的文件
+    if !is_path_allowed(&app, &data.path) {
+        return Err("路径不在白名单内，已拒绝写入".to_string());
     }
 
     let path = PathBuf::from(&data.path);
@@ -310,7 +334,7 @@ async fn get_login_info_by_uid() -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-async fn ipc_request(channel: String, data: serde_json::Value) -> Result<serde_json::Value, String> {
+async fn ipc_request(channel: String, _data: serde_json::Value) -> Result<serde_json::Value, String> {
     match channel.as_str() {
         "GetIsInDisplayBoardMode" => Ok(serde_json::json!(false)),
         "GetSystemInfo" => Ok(serde_json::json!({
@@ -357,7 +381,7 @@ async fn update_teaching_plan() -> Result<(), String> {
 }
 
 async fn create_child_window<R: Runtime>(app: &tauri::AppHandle<R>, url: &str) -> Result<(), String> {
-    let window = tauri::WebviewWindowBuilder::new(
+    let _ = tauri::WebviewWindowBuilder::new(
         app,
         format!("child-{}", Uuid::new_v4()),
         tauri::WebviewUrl::External(url.parse().map_err(|e| e.to_string())?)
