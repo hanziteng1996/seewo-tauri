@@ -21,15 +21,20 @@ fn log_msg(msg: &str) {
     }
 }
 
-fn main() {
-    log_msg("=== Seewo Tauri started (nav-log build) ===");
-    tauri::Builder::default()
-        .on_navigation(|url| {
-            // 记录每次即将发生的导航（含完整 URL + 参数 + hash）
+// 插件钩子：记录每次导航 URL（含 query + hash），放行所有
+fn nav_logger_plugin() -> tauri::plugin::TauriPlugin {
+    tauri::plugin::Builder::new("seewo-nav-logger")
+        .on_navigation(|_window, url| {
             log_msg(&format!("[NAV] -> {}", url));
-            // 放行所有 seewo 域 + 本地 IPC，其余也放行（诊断期不拦）
             true
         })
+        .build()
+}
+
+fn main() {
+    log_msg("=== Seewo Tauri started (nav-log build v2) ===");
+    tauri::Builder::default()
+        .plugin(nav_logger_plugin())
         .on_page_load(|_window, payload| {
             let url = payload.url();
             let ev = format!("{:?}", payload.event());
