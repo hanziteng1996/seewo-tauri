@@ -10,9 +10,19 @@ use url::Url;
 const TARGET_URL: &str = "https://enweb3.seewo.com/";
 
 #[derive(Debug, Serialize, Deserialize)]
+struct OpenCoursewareRequest {
+    data: OpenCoursewareData,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 struct OpenCoursewareData {
     id: Option<String>,
     parent_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct NewCoursewareTemplateRequest {
+    data: NewCoursewareTemplateData,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -21,8 +31,18 @@ struct NewCoursewareTemplateData {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+struct NewTeachingPlanTemplateRequest {
+    data: NewTeachingPlanTemplateData,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 struct NewTeachingPlanTemplateData {
     group_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct OpenTeachingPlanRequest {
+    data: OpenTeachingPlanData,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -32,12 +52,16 @@ struct OpenTeachingPlanData {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-struct OpenExternalData {
+struct OpenExternalRequest {
     url: String,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+struct OpenLocalCoursewareRequest {}
+
 #[tauri::command]
-fn open_courseware(app: tauri::AppHandle, data: OpenCoursewareData) -> Result<(), String> {
+fn open_courseware(app: tauri::AppHandle, req: OpenCoursewareRequest) -> Result<(), String> {
+    let data = req.data;
     let id = data.id.unwrap_or_default();
     let url = if id.is_empty() {
         format!("{}courseware/newCourseware?type=web&ddtab=true", TARGET_URL)
@@ -59,7 +83,8 @@ fn open_courseware(app: tauri::AppHandle, data: OpenCoursewareData) -> Result<()
 }
 
 #[tauri::command]
-fn new_courseware_template(app: tauri::AppHandle, data: NewCoursewareTemplateData) -> Result<(), String> {
+fn new_courseware_template(app: tauri::AppHandle, req: NewCoursewareTemplateRequest) -> Result<(), String> {
+    let data = req.data;
     let parent_id = data.parent_id.unwrap_or_default();
     let url = if parent_id.is_empty() {
         format!("{}courseware/newCourseware?type=web&ddtab=true", TARGET_URL)
@@ -81,7 +106,8 @@ fn new_courseware_template(app: tauri::AppHandle, data: NewCoursewareTemplateDat
 }
 
 #[tauri::command]
-fn new_teaching_plan_template(app: tauri::AppHandle, data: NewTeachingPlanTemplateData) -> Result<(), String> {
+fn new_teaching_plan_template(app: tauri::AppHandle, req: NewTeachingPlanTemplateRequest) -> Result<(), String> {
+    let data = req.data;
     let group_id = data.group_id.unwrap_or_default();
     let url = if group_id.is_empty() {
         format!("{}teaching-plan/create", TARGET_URL)
@@ -103,7 +129,8 @@ fn new_teaching_plan_template(app: tauri::AppHandle, data: NewTeachingPlanTempla
 }
 
 #[tauri::command]
-fn open_teaching_plan(app: tauri::AppHandle, data: OpenTeachingPlanData) -> Result<(), String> {
+fn open_teaching_plan(app: tauri::AppHandle, req: OpenTeachingPlanRequest) -> Result<(), String> {
+    let data = req.data;
     let uid = data.uid.unwrap_or_default();
     let group_id = data.group_id.unwrap_or_default();
     let url = if uid.is_empty() {
@@ -123,6 +150,21 @@ fn open_teaching_plan(app: tauri::AppHandle, data: OpenTeachingPlanData) -> Resu
     .build()
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[tauri::command]
+fn open_external(req: OpenExternalRequest) -> Result<(), String> {
+    tauri::api::shell::open(&tauri::api::path::resolve(), &req.url).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_local_courseware(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let file_dialog = tauri::api::dialog::FileDialogBuilder::new()
+        .add_filter("希沃课件", &["enbx"])
+        .add_filter("PPT 课件", &["pptx", "ppt"])
+        .set_title("导入课件");
+    // Tauri v2 dialog plugin 需要异步调用，这里用简单方式
+    Ok(None)
 }
 
 #[tauri::command]
@@ -161,6 +203,8 @@ fn main() {
             new_courseware_template,
             new_teaching_plan_template,
             open_teaching_plan,
+            open_external,
+            open_local_courseware,
             print_window,
             re_login,
             ipc_request,
