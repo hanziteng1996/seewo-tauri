@@ -64,6 +64,7 @@ jobs:
         shell: cmd
         run: |
           cd src-tauri
+          # release build
           cargo build --target aarch64-pc-windows-msvc --release
 
       - name: List release output
@@ -130,3 +131,69 @@ jobs:
           name: Seewo-Whiteboard-ARM64-Portable-${{ env.SAFE_VERSION }}
           path: ${{ env.ZIP_NAME }}
           retention-days: 30
+
+  build-arm64-debug:
+    name: Build Windows ARM64 Debug EXE (DevTools enabled)
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: aarch64-pc-windows-msvc
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-debug-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Generate icon.ico from PNGs
+        shell: powershell
+        run: |
+          cd src-tauri/icons
+          python ../icons/create_ico.py
+          Write-Host "Generated icon.ico"
+
+      - name: Build Tauri App (ARM64 Debug - DevTools enabled)
+        shell: cmd
+        run: |
+          cd src-tauri
+          cargo build --target aarch64-pc-windows-msvc
+
+      - name: Create debug release archive (exe only)
+        shell: powershell
+        run: |
+          $releaseDir = "src-tauri\target\aarch64-pc-windows-msvc\debug"
+          $exePath = Join-Path $releaseDir "seewo-tauri.exe"
+          if (-not (Test-Path $exePath)) {
+            Write-Error "seewo-tauri.exe not found in debug dir!"
+            Get-ChildItem $releaseDir | ForEach-Object { Write-Host $_.Name }
+            exit 1
+          }
+
+          $zipName = "Seewo-Whiteboard-ARM64-DEBUG-DevTools-Windows.zip"
+          $stagingDir = "staging-debug"
+          if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $stagingDir | Out-Null
+          Copy-Item -Path $exePath -Destination $stagingDir -Force
+          Compress-Archive -Path "$stagingDir\*" -DestinationPath ".\$zipName" -Force
+          Write-Host "Created: $zipName"
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_ENV
+
+      - name: Upload Debug Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Seewo-Whiteboard-ARM64-DEBUG-DevTools
+          path: ${{ env.ZIP_NAME }}
+          retention-days: 7
