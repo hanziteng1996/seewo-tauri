@@ -22,8 +22,14 @@ fn log_msg(msg: &str) {
 }
 
 fn main() {
-    log_msg("=== Seewo Tauri started ===");
+    log_msg("=== Seewo Tauri started (nav-log build) ===");
     tauri::Builder::default()
+        .on_navigation(|url| {
+            // 记录每次即将发生的导航（含完整 URL + 参数 + hash）
+            log_msg(&format!("[NAV] -> {}", url));
+            // 放行所有 seewo 域 + 本地 IPC，其余也放行（诊断期不拦）
+            true
+        })
         .on_page_load(|_window, payload| {
             let url = payload.url();
             let ev = format!("{:?}", payload.event());
