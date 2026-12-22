@@ -22,20 +22,12 @@ fn log_msg(msg: &str) {
 }
 
 fn main() {
-    log_msg("=== Seewo Tauri started (devtools build) ===");
+    log_msg("=== Seewo Tauri started ===");
     tauri::Builder::default()
-        .plugin(tauri_plugin_devtools::init())
         .on_page_load(|_window, payload| {
             let url = payload.url();
             let ev = format!("{:?}", payload.event());
             log_msg(&format!("[PAGE] {} {}", ev, url));
-        })
-        .setup(|_app| {
-            // 自动打开 DevTools，方便主人按 F12 看 Console
-            if let Some(window) = _app.get_webview_window("main") {
-                window.open_devtools();
-            }
-            Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
