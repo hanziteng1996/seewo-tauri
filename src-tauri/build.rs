@@ -21,14 +21,24 @@ fn main() {
     
     // Set the icon path for tauri-build
     println!("cargo:rustc-env=TAURI_ICON_PATH={}", ico_path.display());
+    
+    // Fix TaskDialogIndirect: embed Common Controls v6 manifest
+    // Tauri's window stack (tao/wry) imports TaskDialogIndirect which only
+    // exists in comctl32 v6. Without this manifest, Windows loader binds
+    // comctl32 v5 and the process dies with STATUS_ENTRYPOINT_NOT_FOUND.
+    let windows_msvc = env::var("CARGO_CFG_TARGET_OS").as_deref() == Some("windows")
+        && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc");
+    if windows_msvc {
+        println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
+        println!(
+            "cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+        );
+    }
 }
 
 fn generate_ico(icons_dir: &PathBuf, ico_path: &PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     use std::fs::File;
     use std::io::{BufWriter, Write};
-    
-    // Simple ICO creation without external dependencies
-    // We'll embed the PNG data directly
     
     let png16 = std::fs::read(icons_dir.join("icon16.png"))?;
     let png32 = std::fs::read(icons_dir.join("icon32.png"))?;
@@ -42,7 +52,6 @@ fn generate_ico(icons_dir: &PathBuf, ico_path: &PathBuf) -> Result<(), Box<dyn s
     
     let mut file = BufWriter::new(File::create(ico_path)?);
     
-    // ICO header
     file.write_all(&[0, 0, 1, 0, images.len() as u8, 0])?;
     
     let mut offset = 6 + 16 * images.len() as u32;
