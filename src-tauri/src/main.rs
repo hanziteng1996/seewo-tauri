@@ -4,7 +4,8 @@
 )]
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl};
+use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl, ShellExt};
+use tauri_plugin_dialog::DialogExt;
 use url::Url;
 
 const TARGET_URL: &str = "https://enweb3.seewo.com/";
