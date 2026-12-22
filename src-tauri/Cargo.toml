@@ -8,8 +8,11 @@ license = "MIT"
 repository = "https://github.com/hanziteng1996/Seewo-ARM64-Build"
 
 
+[build-dependencies]
+tauri-build = "2.13"
+
 [dependencies]
-tauri = "2.0.0"
+tauri = "2.13"
 windows = { version = "0.59", features = ["Win32_System_LibraryLoader", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
