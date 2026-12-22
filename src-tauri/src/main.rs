@@ -21,24 +21,39 @@ fn log_msg(msg: &str) {
     }
 }
 
-// 插件钩子：记录每次导航 URL（含 query + hash），放行所有
-fn nav_logger_plugin() -> tauri::plugin::TauriPlugin {
-    tauri::plugin::Builder::new("seewo-nav-logger")
-        .on_navigation(|_window, url| {
-            log_msg(&format!("[NAV] -> {}", url));
-            true
-        })
-        .build()
-}
-
 fn main() {
-    log_msg("=== Seewo Tauri started (nav-log build v2) ===");
+    log_msg("=== Seewo Tauri started (js-hook build) ===");
     tauri::Builder::default()
-        .plugin(nav_logger_plugin())
-        .on_page_load(|_window, payload| {
+        .on_page_load(|window, payload| {
             let url = payload.url();
             let ev = format!("{:?}", payload.event());
             log_msg(&format!("[PAGE] {} {}", ev, url));
+            // 注入 JS 错误钩子：捕获 window.onerror + unhandledrejection，
+            // 通过 Tauri IPC（withGlobalTauri 已注入 __TAURI__）回传 Rust 端写日志
+            let _ = window.eval(
+                r#"
+                (function(){
+                  if (window.__seewoErrHook) return;
+                  window.__seewoErrHook = true;
+                  function send(msg){
+                    try {
+                      if (window.__TAURI__ && window.__TAURI__.event) {
+                        window.__TAURI__.event.emit('seewo-js-error', msg);
+                      }
+                    } catch(e){}
+                  }
+                  window.addEventListener('error', function(e){
+                    var src = e.message || '';
+                    if (e.filename) src += ' @ ' + e.filename + ':' + e.lineno;
+                    send('JS-ERROR: ' + src);
+                  });
+                  window.addEventListener('unhandledrejection', function(e){
+                    var r = e.reason;
+                    send('PROMISE-REJECT: ' + (r && r.message ? r.message : String(r)));
+                  });
+                })();
+                "#,
+            );
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
