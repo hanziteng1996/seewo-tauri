@@ -153,18 +153,21 @@ fn open_teaching_plan(app: tauri::AppHandle, req: OpenTeachingPlanRequest) -> Re
 }
 
 #[tauri::command]
-fn open_external(req: OpenExternalRequest) -> Result<(), String> {
-    tauri::api::shell::open(&tauri::api::path::resolve(), &req.url).map_err(|e| e.to_string())
+fn open_external(app: tauri::AppHandle, req: OpenExternalRequest) -> Result<(), String> {
+    app.shell().open(&req.url, None).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn open_local_courseware(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let file_dialog = tauri::api::dialog::FileDialogBuilder::new()
+async fn open_local_courseware(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let file_path = app.dialog()
+        .file()
         .add_filter("希沃课件", &["enbx"])
         .add_filter("PPT 课件", &["pptx", "ppt"])
-        .set_title("导入课件");
-    // Tauri v2 dialog plugin 需要异步调用，这里用简单方式
-    Ok(None)
+        .set_title("导入课件")
+        .pick_file()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(file_path.map(|p| p.to_string_lossy().to_string()))
 }
 
 #[tauri::command]
@@ -198,6 +201,7 @@ async fn ipc_request(channel: String, data: serde_json::Value) -> Result<serde_j
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             open_courseware,
             new_courseware_template,
