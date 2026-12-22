@@ -4,8 +4,7 @@
 )]
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl, ShellExt};
-use tauri_plugin_dialog::DialogExt;
+use tauri::{Manager, WebviewWindow, WebviewWindowBuilder, WebviewUrl};
 use url::Url;
 
 const TARGET_URL: &str = "https://enweb3.seewo.com/";
@@ -51,14 +50,6 @@ struct OpenTeachingPlanData {
     uid: Option<String>,
     group_id: Option<String>,
 }
-
-#[derive(Debug, Serialize, Deserialize)]
-struct OpenExternalRequest {
-    url: String,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct OpenLocalCoursewareRequest {}
 
 #[tauri::command]
 fn open_courseware(app: tauri::AppHandle, req: OpenCoursewareRequest) -> Result<(), String> {
@@ -154,24 +145,6 @@ fn open_teaching_plan(app: tauri::AppHandle, req: OpenTeachingPlanRequest) -> Re
 }
 
 #[tauri::command]
-fn open_external(app: tauri::AppHandle, req: OpenExternalRequest) -> Result<(), String> {
-    app.shell().open(&req.url, None).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn open_local_courseware(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    let file_path = app.dialog()
-        .file()
-        .add_filter("希沃课件", &["enbx"])
-        .add_filter("PPT 课件", &["pptx", "ppt"])
-        .set_title("导入课件")
-        .pick_file()
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(file_path.map(|p| p.to_string_lossy().to_string()))
-}
-
-#[tauri::command]
 fn print_window(window: WebviewWindow) -> Result<(), String> {
     window.eval("window.print()").map_err(|e| e.to_string())
 }
@@ -202,14 +175,11 @@ async fn ipc_request(channel: String, data: serde_json::Value) -> Result<serde_j
 
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             open_courseware,
             new_courseware_template,
             new_teaching_plan_template,
             open_teaching_plan,
-            open_external,
-            open_local_courseware,
             print_window,
             re_login,
             ipc_request,
