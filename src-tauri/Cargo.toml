@@ -9,7 +9,7 @@ repository = "https://github.com/hanziteng1996/Seewo-ARM64-Build"
 
 
 [build-dependencies]
-tauri-build = "2.13"
+tauri-build = "2.8"
 
 [dependencies]
 tauri = "2.13"
